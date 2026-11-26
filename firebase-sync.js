@@ -25,7 +25,7 @@
         handlers.onPredictions?.(rows);
       }));
       const publicState=mods.doc(db,'games',gameId,'public','state');
-      listeners.push(mods.onSnapshot(publicState,snap=>{if(snap.exists())handlers.onState?.(snap.data())}));
+      listeners.push(mods.onSnapshot(publicState,snap=>{handlers.onState?.(snap.data() || {})},handlers.onError));
       return {enabled:true,uid:user.uid};
     }catch(error){console.warn('Firebase sync unavailable',error);handlers.onError?.(error);return {enabled:false,error}}
   }
@@ -44,7 +44,18 @@
   }
   async function saveAdminState(settings,actual){
     if(!db||!adminUser)throw new Error('Accedi prima con l’account Google amministratore.');
-    await mods.setDoc(mods.doc(db,'games',gameId,'public','state'),{settings,actual:actual||null,updatedAt:mods.serverTimestamp()},{merge:true});
+    const ref = mods.doc(db,'games',gameId,'public','state');
+    await mods.runTransaction(db, async transaction => {
+      const snapshot = await transaction.get(ref);
+      const current = snapshot.data() || {};
+      const changes = {
+        settings: {...current.settings, ...settings, locked: Boolean(actual || current.actual || settings.locked)},
+        updatedAt: mods.serverTimestamp()
+      };
+      if (actual !== undefined) changes.actual = actual;
+      if (snapshot.exists()) transaction.update(ref, changes);
+      else transaction.set(ref, changes);
+    });
     return true;
   }
   async function adminUpdatePrediction(id,prediction){

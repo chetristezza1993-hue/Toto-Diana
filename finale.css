@@ -1,0 +1,30 @@
+.finale, #draftContents { display: grid; gap: 16px; }
+.finale.hidden { display: none; }
+.finale-preview { grid-column: 1 / -1; min-width: 0; }
+.finale-preview:focus-within { scroll-margin-top: 5rem; }
+.finale-banner, .finale-award, .finale-wishes, .finale-place {
+  border: 2px solid #252119;
+  border-radius: 18px;
+  padding: clamp(16px, 4vw, 30px);
+  overflow-wrap: anywhere;
+}
+.finale-banner { color: #252119; background: #f6db69; box-shadow: 4px 4px #252119; }
+.finale-banner h3 { font-size: clamp(2.2rem, 8vw, 5rem); line-height: 1; margin: 0 0 14px; }
+.finale-banner p, .finale-award p, .finale-place p { margin: 4px 0; }
+.finale-podium { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.finale-place { display: flex; align-items: center; gap: 12px; color: #252119; background: #f8dda9; }
+.finale-place.place-1 { background: #ff947d; }
+.finale-place.place-2 { background: #dbe6b2; }
+.finale-place h4 { margin: 4px 0; font-size: clamp(1.2rem, 3vw, 1.8rem); line-height: 1.1; }
+.finale-number { font-size: clamp(2.2rem, 7vw, 5rem); font-weight: 900; line-height: 1; }
+.finale-award { background: #e2dbff; color: #252119; border-style: dashed; }
+.finale-award h4, .finale-wishes h4 { margin: 4px 0 8px; font-size: clamp(1.45rem, 5vw, 2.1rem); line-height: 1.1; }
+.finale-wishes { background: #f3e9d5; color: #252119; }
+.finale-download { margin: 0 0 16px; max-width: 100%; }
+.finale-letters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: 12px; }
+.finale-letters figure { background: #fffaf0; border: 1px solid #a49376; border-radius: 4px 16px 6px 12px; margin: 0; padding: 18px; }
+.finale-letters blockquote { font: 1.2rem/1.5 Georgia, serif; white-space: pre-wrap; margin: 0 0 12px; }
+.finale-letters figcaption { font-weight: 800; }
+@media (max-width: 680px) {
+  .finale-podium { grid-template-columns: minmax(0, 1fr); }
+}
