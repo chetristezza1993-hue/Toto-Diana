@@ -6,23 +6,9 @@ service cloud.firestore {
         && request.auth.token.email == "chetristezza1993@gmail.com";
     }
 
-    function gameOpen() {
-      let path = /databases/$(database)/documents/games/toto-diana/public/state;
-      return !exists(path) || (
-        get(path).data.get('actual', null) == null &&
-        !get(path).data.get('settings', {}).get('locked', false)
-      );
-    }
-
     match /games/toto-diana/predictions/{predictionId} {
       allow read: if true;
-      allow create: if request.auth != null
-        && request.resource.data.ownerUid == request.auth.uid && gameOpen();
-      allow update: if request.auth != null
-        && request.resource.data.ownerUid == resource.data.ownerUid
-        && (isAdmin() || (resource.data.ownerUid == request.auth.uid && gameOpen()));
-      allow delete: if request.auth != null
-        && (isAdmin() || (resource.data.ownerUid == request.auth.uid && gameOpen()));
+      allow create, update, delete: if false;
     }
 
     match /games/toto-diana/public/{documentId} {

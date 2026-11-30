@@ -28,3 +28,16 @@
 @media (max-width: 680px) {
   .finale-podium { grid-template-columns: minmax(0, 1fr); }
 }
+.arrival-card {
+  max-width: 38rem;
+  padding: clamp(16px, 4vw, 32px);
+  color: #252119;
+  background: #f6db69;
+  border: 2px solid #252119;
+  border-radius: 22px;
+  box-shadow: 5px 5px #252119;
+}
+.arrival-card h1 { font-size: clamp(2.4rem, 8vw, 5.2rem); line-height: .98; }
+.arrival-card .wish-ticker { margin: 14px 0; }
+.arrival-card .actions { flex-wrap: wrap; }
+#home #how, #home .steps, #home #countdown { display: none; }
