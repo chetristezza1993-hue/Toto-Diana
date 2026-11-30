@@ -1,1 +1,78 @@
-.wish-ticker{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;margin:18px 0 2px;padding:14px 16px;background:#fff;border:2px solid var(--ink);border-radius:20px;box-shadow:5px 5px 0 var(--mint)}.wish-ticker b{display:block;font-size:9px;letter-spacing:1.2px;color:var(--blue)}.wish-ticker p{margin:5px 0 2px;font:700 17px/1.25 Fredoka}.wish-ticker small{font-weight:800;color:#667087}.wish-ticker nav{display:flex;gap:6px}.wish-ticker button{width:38px;height:38px;border:2px solid var(--ink);border-radius:50%;background:var(--yellow);color:var(--ink)}@media(max-width:760px){.wish-ticker{margin:12px 0 4px;padding:11px 12px}.wish-ticker p{font-size:15px}.wish-ticker button{width:34px;height:34px}.hero-copy:has(.wish-ticker:not(.hidden)){padding-bottom:17px}.hero-copy:has(.wish-ticker:not(.hidden)) .lede{display:none}}
+.hero {
+  height: auto;
+  min-height: 440px;
+  padding: clamp(110px, 13vw, 170px) clamp(18px, 5vw, 74px) 34px;
+  background-position: center 43%;
+}
+.hero-copy {
+  position: relative;
+  inset: auto;
+  width: min(100%, 37rem);
+  max-width: none;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.arrival-card {
+  background: #ffe295;
+  border-radius: 9px 36px 26px 26px;
+  transform: rotate(-1deg);
+}
+.arrival-card .lede { max-width: 39ch; }
+.wish-ticker {
+  margin: clamp(22px, 5vw, 56px) 0;
+  padding: clamp(16px, 4vw, 36px);
+  display: grid;
+  gap: 16px;
+  background: #efe7fc;
+  color: #252119;
+  border: 2px solid currentColor;
+  border-radius: 28px 8px 26px 26px;
+  box-shadow: 5px 5px #252119;
+}
+.wish-ticker.hidden, .wish-controls.hidden { display: none; }
+.wish-heading h2 {
+  margin: 0;
+  font: 700 clamp(2rem, 6vw, 4.5rem)/1 Fredoka, sans-serif;
+  letter-spacing: -.035em;
+}
+.wish-heading p { margin: 6px 0 0; }
+.wish-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wish-controls button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 2px solid #252119;
+  border-radius: 99px;
+  color: #252119;
+  background: #ffe295;
+  font-weight: 800;
+}
+#wishPause { background: #fffaf0; }
+#wishCount { min-width: 5ch; text-align: center; font-weight: 700; }
+.wish-ticker .wish-letter {
+  display: grid;
+  align-content: center;
+  min-height: 11rem;
+  margin: 0;
+  padding: clamp(16px, 4vw, 34px);
+  background: #fffaf0;
+  border: 1px solid #b6a48b;
+  border-left: 6px solid #ff947d;
+  border-radius: 6px 22px 18px 12px;
+  overflow-wrap: anywhere;
+}
+.wish-letter blockquote {
+  margin: 0;
+  color: #252119;
+  font: clamp(1.2rem, 3.2vw, 1.8rem)/1.45 Georgia, serif;
+  white-space: pre-wrap;
+}
+.wish-letter figcaption { margin-top: 12px; font-weight: 800; }
+.wish-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 760px) {
+  .hero { min-height: 0; padding: 184px 18px 24px; background-position: 63% top; }
+  .hero .dog-note, .hero .edition { display: none; }
+  .arrival-card { transform: none; }
+}

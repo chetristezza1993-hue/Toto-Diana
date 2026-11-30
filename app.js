@@ -3,7 +3,11 @@ const emptyState={users:[],guests:[],predictions:{},settings:{dueDate:'',locked:
 const RETIRED_FIELDS=['firstNickname','snack'];
 const ADMIN_PASSWORD_HASH='445e4bd87e16871dfa368b6c9ea3c684f51847c80e9b1d8fc71bfc5dd74fe8fb';
 const ANSWER_LABELS={birthDate:'Data di nascita',birthTime:'Ora',weight:'Peso',length:'Lunghezza',laborHours:'Durata parto',weather:'Meteo',hair:'Capelli',looks:'Somiglianza',mood:'Prima espressione',firstCry:'Chi piangerà per primo',firstCalled:'Prima persona avvisata',firstBlurryPhoto:'Prima foto sfocata',dadPhrase:'Prima frase di papà',dogReaction:'Reazione di Artù',arturTreasure:'Cosa ruberà Artù',firstOutfit:'Prima tutina',forgottenItem:'Cosa verrà dimenticato',firstPhoto:'Chi manderà la prima foto',wildcard:'Colpo di scena'};
-let state=load(); let deferredInstall; let selectedParticipant='self'; let sharedPredictions={}; let syncReady=false; let remoteAdmin=false; let wishIndex=0; let wishTimer; let editingPredictionId=null;
+let state=load(); let deferredInstall; let selectedParticipant='self'; let sharedPredictions={}; let syncReady=false; let remoteAdmin=false;
+let activeWishId = null;
+let wishTimer;
+let wishesVisible = false;
+let wishesPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const localPreview = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const sharedGame = !localPreview && Boolean(window.TotoSync?.enabled);
@@ -17,7 +21,6 @@ function predictionsClosed() {
 RETIRED_FIELDS.forEach(name=>$$(`[name="${name}"]`).forEach(field=>field.closest('label')?.remove()));
 $$('select[name="hair"] option').forEach(option=>{if(option.textContent.includes('Quasi niente'))option.textContent=option.value='Pochissimi capelli (quasi pelatina)'});
 const adminField=$('#adminLogin [name="pin"]');adminField.removeAttribute('inputmode');adminField.removeAttribute('pattern');adminField.closest('label').firstChild.textContent='Password regia';$('#adminLogin p').textContent='Inserisci la password fissa della regia.';
-document.querySelector('.hero-copy h1')?.insertAdjacentHTML('afterend','<aside id="wishTicker" class="wish-ticker hidden" aria-live="polite"><div><b>UN MESSAGGIO PER DIANA</b><p id="wishText"></p><small id="wishAuthor"></small></div><nav><button id="wishPrev" type="button" aria-label="Messaggio precedente">←</button><button id="wishNext" type="button" aria-label="Messaggio successivo">→</button></nav></aside>');
 document.body.insertAdjacentHTML('beforeend','<dialog id="peekDialog" class="peek-dialog"><button id="peekDialogClose" class="peek-close" type="button" aria-label="Chiudi">×</button><p class="peek-eyebrow">TUTTE LE RISPOSTE</p><h2 id="peekDialogName"></h2><dl id="peekDialogAnswers" class="peek-answers"></dl><article id="peekDialogMessage" class="peek-card hidden"></article></dialog>');
 const adminEditFields=$$('#predictionForm fieldset:not(.player-picker)').map(field=>field.outerHTML).join('');
 document.body.insertAdjacentHTML('beforeend',`<dialog id="adminEditDialog" class="peek-dialog"><button id="adminEditClose" class="peek-close" type="button" aria-label="Chiudi">×</button><p class="peek-eyebrow">MODIFICA DALLA REGIA</p><h2 id="adminEditName"></h2><form id="adminEditForm" class="form-card">${adminEditFields}<button class="btn coral wide" type="submit">Salva questa giocata</button></form></dialog><dialog id="installWelcome" class="welcome"><button id="installClose" class="skip" type="button">Chiudi</button><div class="guide-slide active"><span>APP SUL TELEFONO</span><p>INSTALLA TOTO DIANA</p><h2>Un tocco e resta qui.</h2><div class="guide-visual ticket-demo"><b>ANDROID ⋮</b><b>IPHONE ↗</b><b>HOME</b></div><p id="installHelp">Su Android premi “Installa ora”. Su iPhone usa Condividi ↗ e poi “Aggiungi alla schermata Home”.</p><button id="installShared" class="btn coral wide" type="button">Installa ora</button></div></dialog>`);
@@ -235,8 +238,36 @@ function renderRanking() {
 function peekRows(){if(predictionsLoaded)return Object.entries(sharedPredictions).map(([id,row])=>({id,name:publicName(row.displayName),p:stripRetired(row.prediction||{})}));return Object.entries(state.predictions).map(([key,p])=>{const guest=key.startsWith('guest:')?(state.guests||[]).find(g=>g.id===key.slice(6)):null;const u=state.users.find(x=>x.username===key);return {id:key,name:publicName(guest?.name||u?.displayName||key),p:stripRetired(p)}})}
 function formatAnswer(key,value){if(!value)return '—';if(key==='birthDate')return new Date(value+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'});if(key==='weight')return value+' g';if(key==='length')return value+' cm';if(key==='laborHours')return value+' ore';return String(value)}
 function openPeek(id){const row=peekRows().find(x=>x.id===id);if(!row)return;$('#peekDialogName').textContent='La giocata di '+row.name;$('#peekDialogAnswers').innerHTML=Object.entries(ANSWER_LABELS).map(([key,label])=>`<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(formatAnswer(key,row.p[key]))}</dd></div>`).join('');const message=$('#peekDialogMessage');message.classList.toggle('hidden',!row.p.message);message.innerHTML=row.p.message?`<b>Messaggio per Diana</b><p>${escapeHtml(row.p.message)}</p>`:'';$('#peekDialog').showModal()}
-function showWish(step=0,random=false){const rows=peekRows().filter(row=>String(row.p.message||'').trim()),ticker=$('#wishTicker');if(!ticker)return;ticker.classList.toggle('hidden',rows.length===0);if(!rows.length)return;if(random&&rows.length>1){let next=wishIndex;while(next===wishIndex)next=Math.floor(Math.random()*rows.length);wishIndex=next}else wishIndex=(wishIndex+step+rows.length)%rows.length;const row=rows[wishIndex];$('#wishText').textContent='“'+row.p.message+'”';$('#wishAuthor').textContent='— '+row.name}
-function renderWishes(){showWish(0);if(!wishTimer)wishTimer=setInterval(()=>showWish(0,true),6500)}
+function wishReadingTime(message) {
+  const words = message.trim().split(/\s+/).length;
+  return Math.max(18000, 7000 + words * 450);
+}
+function showWish(step = 0, manual = false) {
+  clearTimeout(wishTimer);
+  const rows = peekRows().filter(row => String(row.p.message ?? '').trim())
+    .sort((a, b) => a.name.localeCompare(b.name, 'it') || a.id.localeCompare(b.id));
+  $('#wishTicker').classList.toggle('hidden', rows.length === 0);
+  if (!rows.length) {
+    activeWishId = null;
+    return;
+  }
+  const current = rows.findIndex(row => row.id === activeWishId);
+  const index = (Math.max(0, current) + step + rows.length) % rows.length;
+  const row = rows[index];
+  const message = String(row.p.message).trim();
+  activeWishId = row.id;
+  $('#wishText').textContent = message;
+  $('#wishAuthor').textContent = '— ' + row.name;
+  $('#wishCount').textContent = `${index + 1} di ${rows.length}`;
+  $('#wishControls').classList.toggle('hidden', rows.length < 2);
+  $('#wishPause').textContent = wishesPaused ? 'Riprendi' : 'Pausa';
+  $('#wishPause').setAttribute('aria-label', wishesPaused ? 'Riprendi lo scorrimento' : 'Metti in pausa lo scorrimento');
+  if (manual) $('#wishAnnouncement').textContent = `Pensierino ${index + 1} di ${rows.length}, di ${row.name}. ${message}`;
+  if (!wishesPaused && wishesVisible && !document.hidden && rows.length > 1) {
+    wishTimer = setTimeout(() => showWish(1), wishReadingTime(message));
+  }
+}
+function renderWishes() { showWish(); }
 function renderPeeks(){const featured=new Set(state.settings.featured||[]),rows=peekRows().sort((a,b)=>Number(featured.has(b.id))-Number(featured.has(a.id))),empty=$('#peekEmpty'),list=$('#peekList');empty.classList.toggle('hidden',rows.length>0);list.innerHTML=rows.map(({id,name,p})=>{const when=p.birthDate?new Date(p.birthDate+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'short'}):'—',star=featured.has(id)?'<b class="featured-badge">IN EVIDENZA</b>':'';return `<article class="peek-card ${featured.has(id)?'featured':''}" role="button" tabindex="0" data-peek="${escapeHtml(id)}">${star}<div class="peek-name"><i>${escapeHtml(name.slice(0,2).toUpperCase())}</i><h4>${escapeHtml(name)}</h4></div><dl><div><dt>Arrivo</dt><dd>${escapeHtml(when)} · ${escapeHtml(p.birthTime||'—')}</dd></div><div><dt>Peso</dt><dd>${escapeHtml(p.weight||'—')} g</dd></div><div><dt>Artù</dt><dd>${escapeHtml(p.dogReaction||'—')}</dd></div><div><dt>Colpo di scena</dt><dd>${escapeHtml(p.wildcard||'—')}</dd></div></dl><span class="peek-more">Vedi tutte le risposte →</span></article>`}).join('');$$('[data-peek]',list).forEach(card=>{card.onclick=()=>openPeek(card.dataset.peek);card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPeek(card.dataset.peek)}}});renderWishes()}
 
 function renderFeaturedAdmin(){const box=$('#featuredList');if(!box)return;const featured=new Set(state.settings.featured||[]),rows=peekRows();box.innerHTML=rows.length?rows.map(({id,name})=>`<div class="feature-row"><span>${escapeHtml(name)}</span><button type="button" data-feature="${escapeHtml(id)}" class="text-btn">${featured.has(id)?'Togli evidenza':'Metti in evidenza'}</button></div>`).join(''):'<p>Le giocate compariranno qui appena arrivano.</p>';$$('[data-feature]',box).forEach(button=>button.onclick=async()=>{if(!remoteAdmin)return toast('Prima collega l’admin privato Google');const set=new Set(state.settings.featured||[]);set.has(button.dataset.feature)?set.delete(button.dataset.feature):set.add(button.dataset.feature);state.settings.featured=[...set];save();try{await TotoSync.saveAdminState({...state.settings, locked: true});toast('Ordine delle giocate aggiornato')}catch(error){toast(error.message)}})}
@@ -252,8 +283,22 @@ $('#importInput').onchange=async e=>{try{const parsed=JSON.parse(await e.target.
 async function notifyLocal(title,body){if('Notification'in window&&Notification.permission==='granted')new Notification(title,{body,icon:'./icon.svg'})}
 $('#requestNotifications').onclick=async()=>{if(!('Notification'in window))return toast('Avvisi non supportati su questo browser');const p=await Notification.requestPermission();toast(p==='granted'?'Avvisi locali attivati':'Permesso non concesso')};
 $('#peekDialogClose').onclick=()=>$('#peekDialog').close();
-$('#wishPrev').onclick=()=>showWish(-1);
-$('#wishNext').onclick=()=>showWish(1);
+$('#wishPrev').onclick = () => showWish(-1, true);
+$('#wishNext').onclick = () => showWish(1, true);
+$('#wishPause').onclick = () => {
+  wishesPaused = !wishesPaused;
+  showWish();
+};
+document.addEventListener('visibilitychange', renderWishes);
+if ('IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(([entry]) => {
+    wishesVisible = entry.isIntersecting;
+    renderWishes();
+  });
+  observer.observe($('#wishTicker h2'));
+} else {
+  wishesVisible = true;
+}
 $('#adminEditClose').onclick=()=>$('#adminEditDialog').close();
 $('#adminEditForm').onsubmit = event => { event.preventDefault(); toast('Le giocate sono definitive'); };
 $('#installClose').onclick=()=>$('#installWelcome').close();
