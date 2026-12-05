@@ -21,7 +21,7 @@ function predictionsClosed() {
 RETIRED_FIELDS.forEach(name=>$$(`[name="${name}"]`).forEach(field=>field.closest('label')?.remove()));
 $$('select[name="hair"] option').forEach(option=>{if(option.textContent.includes('Quasi niente'))option.textContent=option.value='Pochissimi capelli (quasi pelatina)'});
 const adminField=$('#adminLogin [name="pin"]');adminField.removeAttribute('inputmode');adminField.removeAttribute('pattern');adminField.closest('label').firstChild.textContent='Password regia';$('#adminLogin p').textContent='Inserisci la password fissa della regia.';
-document.body.insertAdjacentHTML('beforeend','<dialog id="peekDialog" class="peek-dialog"><button id="peekDialogClose" class="peek-close" type="button" aria-label="Chiudi">×</button><p class="peek-eyebrow">TUTTE LE RISPOSTE</p><h2 id="peekDialogName"></h2><dl id="peekDialogAnswers" class="peek-answers"></dl><article id="peekDialogMessage" class="peek-card hidden"></article></dialog>');
+document.body.insertAdjacentHTML('beforeend','<dialog id="peekDialog" class="peek-dialog" aria-labelledby="peekDialogName"><button id="peekDialogClose" class="peek-close" type="button" aria-label="Chiudi">×</button><p class="peek-eyebrow" id="peekDialogLabel">TUTTE LE RISPOSTE</p><h2 id="peekDialogName"></h2><dl id="peekDialogAnswers" class="peek-answers"></dl><article id="peekDialogMessage" class="peek-card hidden"></article></dialog>');
 const adminEditFields=$$('#predictionForm fieldset:not(.player-picker)').map(field=>field.outerHTML).join('');
 document.body.insertAdjacentHTML('beforeend',`<dialog id="adminEditDialog" class="peek-dialog"><button id="adminEditClose" class="peek-close" type="button" aria-label="Chiudi">×</button><p class="peek-eyebrow">MODIFICA DALLA REGIA</p><h2 id="adminEditName"></h2><form id="adminEditForm" class="form-card">${adminEditFields}<button class="btn coral wide" type="submit">Salva questa giocata</button></form></dialog><dialog id="installWelcome" class="welcome"><button id="installClose" class="skip" type="button">Chiudi</button><div class="guide-slide active"><span>APP SUL TELEFONO</span><p>INSTALLA TOTO DIANA</p><h2>Un tocco e resta qui.</h2><div class="guide-visual ticket-demo"><b>ANDROID ⋮</b><b>IPHONE ↗</b><b>HOME</b></div><p id="installHelp">Su Android premi “Installa ora”. Su iPhone usa Condividi ↗ e poi “Aggiungi alla schermata Home”.</p><button id="installShared" class="btn coral wide" type="button">Installa ora</button></div></dialog>`);
 function stripRetired(record){if(!record||typeof record!=='object')return record;const clean={...record};RETIRED_FIELDS.forEach(k=>delete clean[k]);if(clean.hair==='Quasi niente, grande presenza')clean.hair='Pochissimi capelli (quasi pelatina)';return clean}
@@ -197,19 +197,23 @@ function finaleMarkup(actual, list, allowDownload = false) {
   const last = list.at(-1);
   const farthest = last && last.score < list[0].score ? list.filter(row => row.score === last.score) : [];
   const wishes = list.filter(row => String(row.p.message ?? '').trim());
+  const playerName = row => allowDownload
+    ? `<button type="button" class="finale-link" data-ranking-player="${encodeURIComponent(row.id)}">${escapeHtml(row.name)}</button>`
+    : escapeHtml(row.name);
   return `<div class="finale-banner">
-    <h3>Benvenuta, Diana!</h3>
+    <h3>${allowDownload ? '<button type="button" class="finale-link" id="showActualAnswers">Benvenuta, Diana!</button>' : 'Benvenuta, Diana!'}</h3>
+    ${allowDownload ? '<p class="finale-hint">Tocca il titolo per vedere le risposte ufficiali.</p>' : ''}
     <p>${escapeHtml(formatAnswer('birthDate', actual.birthDate))} · Ore ${escapeHtml(actual.birthTime)}</p>
     <p>${escapeHtml(formatAnswer('weight', actual.weight))} · ${escapeHtml(formatAnswer('length', actual.length))}</p>
   </div>
   ${podium.length ? `<div class="finale-podium" aria-label="Podio">
     ${podium.map(row => `<article class="finale-place place-${row.place}">
       <span class="finale-number" aria-hidden="true">${row.place}</span>
-      <div><p>${row.place}° posto</p><h4>${escapeHtml(row.name)}</h4><b>${row.score} punti</b></div>
+      <div><p>${row.place}° posto</p><h4>${playerName(row)}</h4><b>${row.score} punti</b></div>
     </article>`).join('')}
   </div>` : '<p class="finale-note">Nessuna giocata da classificare.</p>'}
   ${list.filter(row => row.place > 3).map(row =>
-    `<div class="score-row"><b>${row.place}°</b><span>${escapeHtml(row.name)}</span><b>${row.score} pt</b></div>`).join('')}
+    `<div class="score-row"><b>${row.place}°</b><span>${playerName(row)}</span><b>${row.score} pt</b></div>`).join('')}
   ${farthest.length ? `<aside class="finale-award">
     <p>Premio di consolazione</p><h4>Ci sei andato lontanissimo</h4>
     <strong>${farthest.map(row => escapeHtml(row.name)).join(' · ')} · ${last.score} punti</strong>
@@ -236,8 +240,24 @@ function renderRanking() {
     list.filter(row => String(row.p.message ?? '').trim()));
 }
 function peekRows(){if(predictionsLoaded)return Object.entries(sharedPredictions).map(([id,row])=>({id,name:publicName(row.displayName),p:stripRetired(row.prediction||{})}));return Object.entries(state.predictions).map(([key,p])=>{const guest=key.startsWith('guest:')?(state.guests||[]).find(g=>g.id===key.slice(6)):null;const u=state.users.find(x=>x.username===key);return {id:key,name:publicName(guest?.name||u?.displayName||key),p:stripRetired(p)}})}
-function formatAnswer(key,value){if(!value)return '—';if(key==='birthDate')return new Date(value+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'});if(key==='weight')return value+' g';if(key==='length')return value+' cm';if(key==='laborHours')return value+' ore';return String(value)}
-function openPeek(id){const row=peekRows().find(x=>x.id===id);if(!row)return;$('#peekDialogName').textContent='La giocata di '+row.name;$('#peekDialogAnswers').innerHTML=Object.entries(ANSWER_LABELS).map(([key,label])=>`<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(formatAnswer(key,row.p[key]))}</dd></div>`).join('');const message=$('#peekDialogMessage');message.classList.toggle('hidden',!row.p.message);message.innerHTML=row.p.message?`<b>Messaggio per Diana</b><p>${escapeHtml(row.p.message)}</p>`:'';$('#peekDialog').showModal()}
+function formatAnswer(key,value){if(value == null || value === '')return '—';if(key==='birthDate')return new Date(value+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'});if(key==='weight')return value+' g';if(key==='length')return value+' cm';if(key==='laborHours')return value+' ore';return String(value)}
+function showAnswerDialog(title, answers, official = false) {
+  $('#peekDialogLabel').textContent = official ? 'IL VERDETTO' : 'TUTTE LE RISPOSTE';
+  $('#peekDialogName').textContent = title;
+  $('#peekDialogAnswers').innerHTML = Object.entries(ANSWER_LABELS).map(([key, label]) => {
+    const value = official && !String(answers[key] ?? '').trim() ? 'Non valutata' : formatAnswer(key, answers[key]);
+    return `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`;
+  }).join('');
+  const message = $('#peekDialogMessage');
+  const wish = official ? '' : String(answers.message ?? '').trim();
+  message.classList.toggle('hidden', !wish);
+  message.innerHTML = wish ? `<b>Messaggio per Diana</b><p>${escapeHtml(wish)}</p>` : '';
+  $('#peekDialog').showModal();
+}
+function openPeek(id) {
+  const row = peekRows().find(item => item.id === id);
+  if (row) showAnswerDialog('La giocata di ' + row.name, row.p);
+}
 function wishReadingTime(message) {
   const words = message.trim().split(/\s+/).length;
   return Math.max(18000, 7000 + words * 450);
@@ -283,6 +303,15 @@ $('#importInput').onchange=async e=>{try{const parsed=JSON.parse(await e.target.
 async function notifyLocal(title,body){if('Notification'in window&&Notification.permission==='granted')new Notification(title,{body,icon:'./icon.svg'})}
 $('#requestNotifications').onclick=async()=>{if(!('Notification'in window))return toast('Avvisi non supportati su questo browser');const p=await Notification.requestPermission();toast(p==='granted'?'Avvisi locali attivati':'Permesso non concesso')};
 $('#peekDialogClose').onclick=()=>$('#peekDialog').close();
+$('#podium').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.id === 'showActualAnswers' && hasBirthResult(state.actual)) {
+    showAnswerDialog('Le risposte ufficiali', state.actual, true);
+  } else if (button.dataset.rankingPlayer) {
+    openPeek(decodeURIComponent(button.dataset.rankingPlayer));
+  }
+});
 $('#wishPrev').onclick = () => showWish(-1, true);
 $('#wishNext').onclick = () => showWish(1, true);
 $('#wishPause').onclick = () => {
